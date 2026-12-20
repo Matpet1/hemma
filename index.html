@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hemma</title>
+<meta name="description" content="Egen minimal fjärrkontroll för Spotify och högtalarna hemma.">
+<meta name="theme-color" content="#0d0c10">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Hemma">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0d0c10;--card:rgba(255,255,255,.06);--line:rgba(255,255,255,.1);--ink:#f5f3f0;--dim:rgba(245,243,240,.58);--accent:#ff7a59;--safe-t:env(safe-area-inset-top);--safe-b:env(safe-area-inset-bottom)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,-apple-system,sans-serif;overflow-x:clip}
+body{overscroll-behavior:none}
+button,input,select{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;padding:0}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+svg{display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+#bg{position:fixed;inset:-15%;background-size:cover;background-position:center;filter:blur(60px) saturate(1.4);opacity:.45;transition:background-image .6s,opacity .6s;z-index:0}
+#bg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(13,12,16,.35),var(--bg) 78%)}
+#app{position:relative;z-index:1;max-width:520px;margin:0 auto;min-height:100%;padding:calc(var(--safe-t) + 14px) 20px calc(var(--safe-b) + 96px)}
+
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.room-chip{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:9px 14px 9px 12px;font-weight:600;font-size:15px;max-width:75%;min-height:44px}
+.room-chip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--dim);flex:none}
+.dot.on{background:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 25%,transparent)}
+.icon-btn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--ink)}
+.icon-btn:active{background:var(--card)}
+.demo-flag{font-size:13px;color:var(--dim);text-align:center;margin:-8px 0 14px}
+
+.view{display:none}.view.on{display:block;animation:fade .25s ease}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}}
+h1{font-size:34px;line-height:1.05;margin:4px 0 18px;font-weight:800;letter-spacing:-.02em}
+h2{font-size:15px;font-weight:600;color:var(--dim);margin:26px 0 10px}
+
+/* Spelar nu */
+#art{width:100%;aspect-ratio:1;border-radius:22px;overflow:hidden;background:var(--card);box-shadow:0 30px 60px -20px rgba(0,0,0,.7);display:grid;place-items:center;position:relative}
+#art img{width:100%;height:100%;object-fit:cover;display:block}
+#art .ph{position:absolute;inset:0;display:grid;place-items:center;font-size:64px;font-weight:800;color:rgba(255,255,255,.85)}
+.meta{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:22px}
+#title{font-size:24px;font-weight:700;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#artist{color:var(--dim);font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prog{margin-top:18px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:9px;background:linear-gradient(90deg,var(--ink) var(--p,0%),rgba(255,255,255,.18) var(--p,0%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--ink);margin-top:-5.5px;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+input[type=range]::-moz-range-track{height:5px;border-radius:9px;background:rgba(255,255,255,.18)}
+input[type=range]::-moz-range-progress{height:5px;border-radius:9px;background:var(--ink)}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:var(--ink)}
+.times{display:flex;justify-content:space-between;font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums;margin-top:-2px}
+.controls{display:flex;align-items:center;justify-content:space-between;margin:14px 0 8px}
+.ctl{width:52px;height:52px;display:grid;place-items:center;border-radius:50%;color:var(--ink)}
+.ctl.small{color:var(--dim)}.ctl.small.active{color:var(--accent)}
+.ctl:active{transform:scale(.92)}
+#playBtn{width:76px;height:76px;background:var(--ink);color:var(--bg);box-shadow:0 10px 30px -8px var(--accent)}
+.vol{display:flex;align-items:center;gap:12px;color:var(--dim);margin-top:8px}
+
+/* Listor */
+.list{display:flex;flex-direction:column;gap:8px}
+.row{display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;width:100%;text-align:left;min-height:64px}
+.row.active{border-color:color-mix(in srgb,var(--accent) 70%,transparent);background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.row .ic{width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,.08);display:grid;place-items:center;flex:none}
+.row.active .ic{background:var(--accent);color:#141014}
+.row .tx{flex:1;min-width:0;text-align:left}
+.row .t1{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .t2{font-size:14px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .vol{margin:10px 0 0}
+.room-wrap{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:0}
+.room-wrap .row{background:none;border:0}
+.room-wrap.active{border-color:color-mix(in srgb,var(--accent) 70%,transparent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.room-wrap .vol{padding:0 16px 14px 68px;margin:0}
+.thumb{width:48px;height:48px;border-radius:10px;object-fit:cover;flex:none;background:rgba(255,255,255,.08)}
+.mini{font-size:13px;font-weight:600;border:1px solid var(--line);border-radius:99px;padding:8px 12px;min-height:36px;flex:none}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.tile{text-align:left}
+.tile .cover{width:100%;aspect-ratio:1;border-radius:14px;overflow:hidden;background:var(--card);margin-bottom:8px;display:grid;place-items:center;font-size:34px;font-weight:800}
+.tile .cover img{width:100%;height:100%;object-fit:cover}
+.tile .t1{font-weight:600;font-size:15px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.search{width:100%;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 16px;font-size:16px;outline:none}
+.search::placeholder{color:var(--dim)}
+.empty{color:var(--dim);text-align:center;padding:28px 10px;font-size:15px}
+
+/* Fest */
+.party{border-radius:24px;padding:22px;background:linear-gradient(140deg,color-mix(in srgb,var(--accent) 55%,#1a1020),#16121c 70%);border:1px solid var(--line)}
+.party h3{margin:0 0 4px;font-size:22px}
+.party p{margin:0 0 18px;color:var(--dim);font-size:15px}
+label.f{display:block;font-size:14px;color:var(--dim);margin:14px 0 6px}
+select,.inp{width:100%;background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:16px;min-height:48px}
+select option{background:#1b1820}
+.big{width:100%;min-height:58px;border-radius:16px;background:var(--ink);color:var(--bg);font-weight:800;font-size:18px;margin-top:20px}
+.big:active{transform:scale(.98)}
+.btn2{width:100%;min-height:50px;border-radius:14px;border:1px solid var(--line);font-weight:600;margin-top:10px}
+.tip{display:flex;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-top:12px}
+.tip .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.08);flex:none}
+.tip b{display:block;margin-bottom:2px}
+.tip span{color:var(--dim);font-size:14px}
+.toggle{display:flex;align-items:center;justify-content:space-between;margin-top:16px;font-size:15px}
+.sw{width:50px;height:30px;border-radius:99px;background:rgba(255,255,255,.18);position:relative;transition:background .2s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s}
+.sw[aria-checked=true]{background:var(--accent)}.sw[aria-checked=true]::after{transform:translateX(20px)}
+
+/* Välkommen / inställningar */
+.hero{text-align:center;padding:30px 8px}
+.hero .logo{width:84px;height:84px;margin:0 auto 18px;border-radius:24px;background:linear-gradient(140deg,var(--accent),#7b2cbf);display:grid;place-items:center}
+.hero p{color:var(--dim);margin:0 auto 22px;max-width:34ch}
+.code{display:flex;gap:8px;align-items:center;background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px;word-break:break-all}
+.code span{flex:1}
+.help{font-size:14px;color:var(--dim);margin-top:8px}
+.help a{color:var(--ink)}
+
+/* Nav */
+nav{position:fixed;left:0;right:0;bottom:0;z-index:5;padding:8px 12px calc(var(--safe-b) + 8px);background:linear-gradient(180deg,transparent,rgba(13,12,16,.92) 30%);}
+nav .in{max-width:520px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);background:rgba(30,27,34,.82);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid var(--line);border-radius:22px;padding:6px}
+nav button{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;font-weight:600;color:var(--dim);padding:8px 0;border-radius:16px;min-height:52px}
+nav button.on{color:var(--ink);background:rgba(255,255,255,.08)}
+nav button.on svg{color:var(--accent)}
+
+#toast{position:fixed;left:50%;bottom:calc(var(--safe-b) + 100px);transform:translate(-50%,20px);background:#26222c;border:1px solid var(--line);padding:12px 18px;border-radius:14px;font-size:15px;opacity:0;pointer-events:none;transition:.25s;z-index:9;max-width:90vw;text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<div id="app">
+  <header>
+    <button class="room-chip" id="roomChip" aria-label="Välj rum"><i class="dot" id="roomDot"></i><span id="roomName">Inget rum valt</span></button>
+    <button class="icon-btn" id="setBtn" aria-label="Inställningar"></button>
+  </header>
+  <div class="demo-flag" id="demoFlag" hidden>Demoläge med påhittad musik och påhittade rum</div>
+
+  <!-- Spelar nu -->
+  <section class="view on" id="v-now">
+    <div id="welcome" hidden>
+      <div class="hero">
+        <div class="logo" id="heroLogo"></div>
+        <h1>Hemma</h1>
+        <p>Din egen fjärrkontroll för musiken i huset. Anslut Spotify för att styra dina högtalare.</p>
+        <button class="big" id="wConnect">Anslut Spotify</button>
+        <button class="btn2" id="wDemo">Prova demoläget</button>
+      </div>
+    </div>
+    <div id="player">
+      <div id="art"><span class="ph" id="artPh">♪</span></div>
+      <div class="meta">
+        <div style="flex:1;min-width:0"><div id="title">Inget spelas</div><div id="artist">Välj en spellista under Musik</div></div>
+      </div>
+      <div class="prog">
+        <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Position i låten">
+        <div class="times"><span id="tPos">0:00</span><span id="tDur">0:00</span></div>
+      </div>
+      <div class="controls">
+        <button class="ctl small" id="shufBtn" aria-label="Blanda"></button>
+        <button class="ctl" id="prevBtn" aria-label="Föregående"></button>
+        <button class="ctl" id="playBtn" aria-label="Spela/pausa"></button>
+        <button class="ctl" id="nextBtn" aria-label="Nästa"></button>
+        <button class="ctl small" id="repBtn" aria-label="Upprepa"></button>
+      </div>
+      <div class="vol"><span id="volIcLo"></span><input type="range" id="vol" min="0" max="100" value="40" aria-label="Volym"><span id="volIcHi"></span></div>
+    </div>
+  </section>
+
+  <!-- Rum -->
+  <section class="view" id="v-rooms">
+    <h1>Rum</h1>
+    <div class="list" id="roomList"></div>
+    <p class="help">Saknas ett rum? Spela något på det en gång från Spotify-appen, så dyker det upp här. Grupper du skapat i Google Home syns som egna rum.</p>
+  </section>
+
+  <!-- Musik -->
+  <section class="view" id="v-lib">
+    <h1>Musik</h1>
+    <input class="search" id="q" type="search" placeholder="Sök låtar och spellistor" autocomplete="off" enterkeyhint="search">
+    <div id="results"></div>
+    <div id="libWrap"><h2>Dina spellistor</h2><div class="grid" id="plGrid"></div></div>
+  </section>
+
+  <!-- Fest -->
+  <section class="view" id="v-party">
+    <h1>Fest</h1>
+    <div class="party">
+      <h3>Festläge</h3>
+      <p>Ett tryck: rätt rum, rätt lista, rätt volym.</p>
+      <label class="f" for="pRoom">Rum</label>
+      <select id="pRoom"></select>
+      <label class="f" for="pList">Spellista</label>
+      <select id="pList"></select>
+      <label class="f" for="pVol">Volym <b id="pVolV">60</b></label>
+      <input type="range" id="pVol" min="10" max="100" value="60">
+      <div class="toggle"><span>Blanda låtarna</span><button class="sw" id="pShuf" role="switch" aria-checked="true" aria-label="Blanda låtarna"></button></div>
+      <button class="big" id="partyGo">Starta festen</button>
+    </div>
+    <div class="tip"><div class="ic" id="tipLight"></div><div><b>Ljusshow med Hue</b><span>Öppna Hue-appen, gå till Sync och tryck Starta sync. Lamporna följer sedan takten i allt du spelar på Spotify, även här.</span></div></div>
+    <div class="tip"><div class="ic" id="tipDj"></div><div><b>Helg-DJ</b><span>djay på iPhone har Spotify inbyggt. Mixa själv eller låt Automix göra övergångarna, och skicka ljudet till högtalarna med AirPlay.</span></div></div>
+    <div class="tip"><div class="ic" id="tipTv"></div><div><b>Visuals på TV:n</b><span>Nästa steg: en visualisering för LG-TV:ns webbläsare som följer låten som spelas.</span></div></div>
+  </section>
+
+  <!-- Inställningar -->
+  <section class="view" id="v-set">
+    <h1>Inställningar</h1>
+    <label class="f" for="cid">Spotify Client ID</label>
+    <input class="inp" id="cid" autocomplete="off" spellcheck="false" placeholder="t.ex. 8f2c1a…">
+    <label class="f">Redirect URI (klistra in i Spotify Dashboard)</label>
+    <div class="code"><span id="ruri"></span><button class="mini" id="copyUri">Kopiera</button></div>
+    <p class="help">Skapa en app på <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a>, välj Web API och klistra in adressen ovan. Kräver Spotify Premium.</p>
+    <button class="big" id="sConnect">Anslut Spotify</button>
+    <button class="btn2" id="sDemo">Demoläge</button>
+    <button class="btn2" id="sOut">Logga ut</button>
+    <p class="help" id="whoami"></p>
+  </section>
+</div>
+
+<nav><div class="in">
+  <button data-v="now" class="on" id="n-now"></button>
+  <button data-v="rooms" id="n-rooms"></button>
+  <button data-v="lib" id="n-lib"></button>
+  <button data-v="party" id="n-party"></button>
+</div></nav>
+<div id="toast" role="status"></div>
+
+<script>
+{
+/* ---------- Ikoner ---------- */
+const sv=(p,s=24,f=false)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="${f?'currentColor':'none'}" stroke="${f?'none':'currentColor'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const I={
+  play:s=>sv('<path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/>',s,true),
+  pause:s=>sv('<rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/>',s,true),
+  next:s=>sv('<path d="M5 6.2v11.6a.8.8 0 0 0 1.25.66L15 12.66a.8.8 0 0 0 0-1.32L6.25 5.54A.8.8 0 0 0 5 6.2z"/><rect x="16.5" y="5" width="2.6" height="14" rx="1"/>',s,true),
+  prev:s=>sv('<path d="M19 6.2v11.6a.8.8 0 0 1-1.25.66L9 12.66a.8.8 0 0 1 0-1.32l8.75-5.8A.8.8 0 0 1 19 6.2z"/><rect x="4.9" y="5" width="2.6" height="14" rx="1"/>',s,true),
+  shuffle:s=>sv('<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>',s),
+  repeat:s=>sv('<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',s),
+  speaker:s=>sv('<rect x="5" y="2" width="14" height="20" rx="3"/><circle cx="12" cy="14" r="4"/><circle cx="12" cy="6.5" r="1"/>',s),
+  group:s=>sv('<rect x="2" y="5" width="9" height="15" rx="2"/><rect x="13" y="5" width="9" height="15" rx="2"/><circle cx="6.5" cy="14" r="2.5"/><circle cx="17.5" cy="14" r="2.5"/>',s),
+  phone:s=>sv('<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>',s),
+  tv:s=>sv('<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8"/>',s),
+  laptop:s=>sv('<rect x="4" y="4" width="16" height="11" rx="1.5"/><path d="M2 19h20"/>',s),
+  home:s=>sv('<path d="M3 11 12 3l9 8"/><path d="M5 10v10h14V10"/>',s),
+  music:s=>sv('<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',s),
+  disc:s=>sv('<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/>',s),
+  party:s=>sv('<path d="M4 21 9 8l7 7L4 21z"/><path d="M14 3c0 2 1 3 3 3M19 9c1 0 2 1 2 2M15 2v.01M21 6v.01M10 4c.5 1 .5 2 0 3"/>',s),
+  gear:s=>sv('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',s),
+  volLo:s=>sv('<path d="M11 5 6 9H2v6h4l5 4V5z"/>',s),
+  volHi:s=>sv('<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>',s),
+  bulb:s=>sv('<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z"/>',s),
+  plus:s=>sv('<path d="M12 5v14M5 12h14"/>',s),
+};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const enc=encodeURIComponent;
+const fmt=ms=>{ms=Math.max(0,ms|0);const s=Math.floor(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const store={get(k){try{return JSON.parse(localStorage.getItem('hemma.'+k))}catch{return null}},set(k,v){try{localStorage.setItem('hemma.'+k,JSON.stringify(v))}catch{}},del(k){try{localStorage.removeItem('hemma.'+k)}catch{}}};
+
+/* fyll statiska ikoner */
+$('setBtn').innerHTML=I.gear(22);
+$('shufBtn').innerHTML=I.shuffle(22);$('repBtn').innerHTML=I.repeat(22);
+$('prevBtn').innerHTML=I.prev(30);$('nextBtn').innerHTML=I.next(30);$('playBtn').innerHTML=I.play(34);
+$('volIcLo').innerHTML=I.volLo(18);$('volIcHi').innerHTML=I.volHi(18);
+$('heroLogo').innerHTML=I.home(40);
+$('tipLight').innerHTML=I.bulb(20);$('tipDj').innerHTML=I.disc(20);$('tipTv').innerHTML=I.tv(20);
+[['now',I.music,'Spelar'],['rooms',I.speaker,'Rum'],['lib',I.disc,'Musik'],['party',I.party,'Fest']].forEach(([k,ic,l])=>$('n-'+k).innerHTML=ic(22)+l);
+
+let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2600)}
+
+/* ---------- State ---------- */
+const S={demo:false,connected:false,player:null,fetchedAt:0,devices:[],playlists:[],view:'now',volHold:0,seekHold:0,lastTrack:null};
+
+/* ---------- Spotify-inloggning (PKCE, ingen server behövs) ---------- */
+const SCOPES='user-read-playback-state user-modify-playback-state user-read-currently-playing playlist-read-private playlist-read-collaborative user-library-read';
+const redirectUri=()=>location.origin+location.pathname;
+const rand=n=>{const a=new Uint8Array(n);crypto.getRandomValues(a);return Array.from(a,b=>'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'[b%62]).join('')};
+async function challenge(v){const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v));return btoa(String.fromCharCode(...new Uint8Array(d))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+async function login(){
+  const id=($('cid').value||'').trim()||store.get('clientId');
+  if(!id){go('set');toast('Fyll i ditt Client ID först');$('cid').focus();return}
+  if(!window.isSecureContext||!crypto.subtle){toast('Appen måste öppnas via https');return}
+  store.set('clientId',id);const v=rand(64);store.set('verifier',v);
+  location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({client_id:id,response_type:'code',redirect_uri:redirectUri(),code_challenge_method:'S256',code_challenge:await challenge(v),scope:SCOPES});
+}
+async function tokenReq(params){
+  const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(params)});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.error_description||j.error||'Inloggningsfel');
+  store.set('tok',{access:j.access_token,refresh:j.refresh_token||store.get('tok')?.refresh,exp:Date.now()+((j.expires_in||3600)-60)*1000});
+}
+async function handleCallback(){
+  const q=new URLSearchParams(location.search);
+  if(!q.has('code')&&!q.has('error'))return;
+  history.replaceState(null,'',redirectUri());
+  if(q.get('error')){toast('Inloggningen avbröts');return}
+  try{await tokenReq({grant_type:'authorization_code',code:q.get('code'),redirect_uri:redirectUri(),client_id:store.get('clientId'),code_verifier:store.get('verifier')});toast('Spotify anslutet')}
+  catch(e){toast('Kunde inte logga in: '+e.message)}
+}
+let refreshing=null;
+async function accessToken(){
+  let t=store.get('tok');if(!t)return null;
+  if(Date.now()>t.exp){
+    refreshing=refreshing||tokenReq({grant_type:'refresh_token',refresh_token:t.refresh,client_id:store.get('clientId')}).finally(()=>refreshing=null);
+    try{await refreshing}catch{store.del('tok');return null}
+    t=store.get('tok');
+  }
+  return t.access;
+}
+async function api(path,opt={}){
+  const tok=await accessToken();
+  if(!tok){setConnected(false);throw new Error('Logga in med Spotify igen')}
+  const r=await fetch('https://api.spotify.com/v1'+path,{method:opt.method||'GET',headers:{Authorization:'Bearer '+tok,...(opt.body?{'Content-Type':'application/json'}:{})},body:opt.body?JSON.stringify(opt.body):undefined});
+  if(r.status===401&&!opt.retry){const t=store.get('tok');if(t){t.exp=0;store.set('tok',t)}return api(path,{...opt,retry:1})}
+  const txt=await r.text();let j=null;try{j=txt?JSON.parse(txt):null}catch{}
+  if(!r.ok){
+    const reason=j?.error?.reason;
+    const msg=reason==='NO_ACTIVE_DEVICE'?'Välj ett rum först':reason==='VOLUME_CONTROL_DISALLOW'?'Den här högtalaren tillåter inte volym från Spotify':r.status===429?'För många tryck, vänta en sekund':r.status===403?'Spotify nekade: '+(j?.error?.message||'kräver Premium'):(j?.error?.message||'Något gick fel ('+r.status+')');
+    const e=new Error(msg);e.reason=reason;e.status=r.status;throw e;
+  }
+  return j;
+}
+const SP={
+  player:()=>api('/me/player'),
+  devices:()=>api('/me/player/devices').then(j=>j?.devices||[]),
+  playlists:()=>api('/me/playlists?limit=50').then(j=>(j?.items||[]).filter(Boolean)),
+  play:(body,dev)=>api('/me/player/play'+(dev?'?device_id='+enc(dev):''),{method:'PUT',body:body||undefined}),
+  pause:()=>api('/me/player/pause',{method:'PUT'}),
+  next:()=>api('/me/player/next',{method:'POST'}),
+  prev:()=>api('/me/player/previous',{method:'POST'}),
+  seek:ms=>api('/me/player/seek?position_ms='+Math.round(ms),{method:'PUT'}),
+  volume:(v,dev)=>api('/me/player/volume?volume_percent='+v+(dev?'&device_id='+enc(dev):''),{method:'PUT'}),
+  shuffle:s=>api('/me/player/shuffle?state='+s,{method:'PUT'}),
+  repeat:m=>api('/me/player/repeat?state='+m,{method:'PUT'}),
+  transfer:(id,play)=>api('/me/player',{method:'PUT',body:{device_ids:[id],play:!!play}}),
+  queue:uri=>api('/me/player/queue?uri='+enc(uri),{method:'POST'}),
+  search:q=>api('/search?type=track,playlist&limit=10&q='+enc(q)),
+  me:()=>api('/me'),
+};
+
+/* ---------- Demoläge (påhittad data, ingen Spotify) ---------- */
+const DT=[
+  ['Sommarnatt i Visby','Linnea Vik',214e3,['#ff7a59','#7b2cbf']],
+  ['Neonregn','Kassett Klubb',187e3,['#00c2ff','#1b1464']],
+  ['Lördagsljus','Moa & Malte',236e3,['#ffd23f','#ee4266']],
+  ['Bara vi två','Stilla Hav',201e3,['#3bceac','#0e7c86']],
+  ['Golvet brinner','DJ Fredrik',254e3,['#ff006e','#3a0ca3']],
+  ['Kaffe på balkongen','Elin Norr',178e3,['#c2a878','#5e503f']],
+];
+const D={i:0,playing:true,pos:42e3,at:Date.now(),shuffle:false,repeat:'off',dev:'d1',
+  devices:[
+    {id:'d1',name:'Vardagsrum',type:'Speaker',volume_percent:45},
+    {id:'d2',name:'Kök',type:'Speaker',volume_percent:30},
+    {id:'d3',name:'Hela huset',type:'CastAudio',volume_percent:50},
+    {id:'d4',name:'Övervåningen',type:'CastAudio',volume_percent:35},
+    {id:'d5',name:'Terrassen',type:'Speaker',volume_percent:60},
+    {id:'d6',name:'Barnrummet',type:'Speaker',volume_percent:20},
+    {id:'d7',name:'iPhone',type:'Smartphone',volume_percent:80},
+  ],
+  pls:[['Fredagsmys','#ff7a59','#ee4266'],['Middag med vänner','#c2a878','#5e503f'],['Barnens favoriter','#ffd23f','#3bceac'],['Helg-DJ','#ff006e','#3a0ca3'],['Lugn söndag','#00c2ff','#0e7c86'],['Träning','#3bceac','#1b1464']]};
+const dpos=()=>Math.min(DT[D.i][2],D.pos+(D.playing?Date.now()-D.at:0));
+const dsync=()=>{D.pos=dpos();D.at=Date.now()};
+const dItem=i=>({name:DT[i][0],artists:[{name:DT[i][1]}],duration_ms:DT[i][2],uri:'demo:'+i,album:{images:[]},_c:DT[i][3]});
+const Demo={
+  player:async()=>{if(dpos()>=DT[D.i][2]){D.i=(D.i+1)%DT.length;D.pos=0;D.at=Date.now()}const d=D.devices.find(x=>x.id===D.dev);return{is_playing:D.playing,progress_ms:dpos(),item:dItem(D.i),device:{...d,is_active:true,supports_volume:true},shuffle_state:D.shuffle,repeat_state:D.repeat}},
+  devices:async()=>D.devices.map(d=>({...d,is_active:d.id===D.dev,supports_volume:true})),
+  playlists:async()=>D.pls.map((p,i)=>({id:'p'+i,name:p[0],uri:'demo:pl:'+i,images:[],_c:[p[1],p[2]],owner:{display_name:'Du'}})),
+  play:async(b,dev)=>{if(dev)D.dev=dev;if(b?.context_uri||b?.uris){D.i=(D.i+1+Math.floor(Math.random()*4))%DT.length;D.pos=0}D.at=Date.now();D.playing=true},
+  pause:async()=>{dsync();D.playing=false},
+  next:async()=>{D.i=(D.i+1)%DT.length;D.pos=0;D.at=Date.now()},
+  prev:async()=>{if(dpos()>3e3)D.pos=0;else D.i=(D.i+DT.length-1)%DT.length,D.pos=0;D.at=Date.now()},
+  seek:async ms=>{D.pos=ms;D.at=Date.now()},
+  volume:async(v,dev)=>{const d=D.devices.find(x=>x.id===(dev||D.dev));if(d)d.volume_percent=v},
+  shuffle:async s=>{D.shuffle=s},
+  repeat:async m=>{D.repeat=m},
+  transfer:async(id,p)=>{dsync();D.dev=id;if(p)D.playing=true},
+  queue:async()=>{},
+  search:async q=>{const ql=q.toLowerCase();const t=DT.map((x,i)=>dItem(i)).filter(x=>(x.name+x.artists[0].name).toLowerCase().includes(ql)||ql.length<2);return{tracks:{items:t.length?t:DT.slice(0,3).map((x,i)=>dItem(i))},playlists:{items:[]}}},
+  me:async()=>({display_name:'Demo'}),
+};
+const P=()=>S.demo?Demo:SP;
+
+/* ---------- Hjälpfunktioner för UI ---------- */
+const devIcon=t=>({Speaker:I.speaker,CastAudio:I.group,Smartphone:I.phone,Computer:I.laptop,TV:I.tv,CastVideo:I.tv,AVR:I.speaker})[t]||I.speaker;
+const devLabel=t=>({Speaker:'Högtalare',CastAudio:'Cast-högtalare eller grupp',Smartphone:'Telefon',Computer:'Dator',TV:'TV',CastVideo:'TV',AVR:'Förstärkare',Tablet:'Surfplatta'})[t]||t;
+const grad=c=>c?`linear-gradient(140deg,${c[0]},${c[1]})`:'linear-gradient(140deg,#2a2530,#15121a)';
+const initial=s=>esc((s||'?').trim().charAt(0).toUpperCase());
+function setRange(el,v,max){el.max=max;el.value=v;el.style.setProperty('--p',(max?v/max*100:0)+'%')}
+async function act(fn,after=350){try{await fn();setTimeout(refresh,after);return true}catch(e){toast(e.message);if(e.reason==='NO_ACTIVE_DEVICE')go('rooms');setTimeout(refresh,after);return false}}
+const currentDev=()=>S.player?.device?.id||store.get('lastDevice');
+
+/* Accentfärg från skivomslaget */
+const accCache={};
+function accentFrom(url){
+  if(accCache[url]!==undefined)return Promise.resolve(accCache[url]);
+  return new Promise(res=>{const i=new Image();i.crossOrigin='anonymous';
+    i.onload=()=>{try{const c=document.createElement('canvas');c.width=c.height=24;const x=c.getContext('2d');x.drawImage(i,0,0,24,24);const d=x.getImageData(0,0,24,24).data;let best=null,bs=-1;
+      for(let k=0;k<d.length;k+=4){const r=d[k],g=d[k+1],b=d[k+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b),s=mx?(mx-mn)/mx:0,sc=s*(mx/255)*(mx>70?1:.2);if(sc>bs){bs=sc;best=[r,g,b]}}
+      res(accCache[url]=bs>.12?`rgb(${best})`:null)}catch{res(accCache[url]=null)}};
+    i.onerror=()=>res(accCache[url]=null);i.src=url});
+}
+function setAccent(c){document.documentElement.style.setProperty('--accent',c||'#ff7a59')}
+
+/* ---------- Rendera: Spelar nu ---------- */
+function renderNow(){
+  const p=S.player,it=p?.item;
+  $('welcome').hidden=S.connected||S.demo;$('player').hidden=!(S.connected||S.demo);
+  $('demoFlag').hidden=!S.demo;
+  $('roomName').textContent=p?.device?.name||'Inget rum valt';
+  $('roomDot').classList.toggle('on',!!p?.is_playing);
+  $('playBtn').innerHTML=p?.is_playing?I.pause(34):I.play(34);
+  $('shufBtn').classList.toggle('active',!!p?.shuffle_state);
+  $('repBtn').classList.toggle('active',p?.repeat_state&&p.repeat_state!=='off');
+  $('repBtn').setAttribute('aria-label','Upprepa: '+({off:'av',context:'lista',track:'låt'}[p?.repeat_state]||'av'));
+  if(Date.now()>S.volHold&&p?.device)setRange($('vol'),p.device.volume_percent??0,100);
+  $('vol').disabled=p?.device?.supports_volume===false;
+  if(!it){$('title').textContent='Inget spelas';$('artist').textContent=p?.device?'Tryck play eller välj musik':'Välj ett rum och en spellista';tick();return}
+  $('title').textContent=it.name;
+  $('artist').textContent=(it.artists||[]).map(a=>a.name).join(', ')||it.show?.name||'';
+  if(S.lastTrack!==it.uri){
+    S.lastTrack=it.uri;
+    const img=it.album?.images?.[0]?.url||it.images?.[0]?.url;
+    const art=$('art');
+    if(img){art.style.background='';art.innerHTML=`<img alt="" src="${esc(img)}">`;$('bg').style.backgroundImage=`url("${img.replace(/"/g,'')}")`;accentFrom(img).then(setAccent)}
+    else{art.innerHTML=`<span class="ph">${initial(it.name)}</span>`;art.style.background=grad(it._c);$('bg').style.backgroundImage=grad(it._c);setAccent(it._c?.[0])}
+  }
+  tick();
+}
+function tick(){
+  const p=S.player,it=p?.item;
+  if(!it){setRange($('seek'),0,1000);$('tPos').textContent='0:00';$('tDur').textContent='0:00';return}
+  if(Date.now()<S.seekHold)return;
+  const pos=Math.min(it.duration_ms,(p.progress_ms||0)+(p.is_playing?Date.now()-S.fetchedAt:0));
+  setRange($('seek'),pos,it.duration_ms);$('tPos').textContent=fmt(pos);$('tDur').textContent=fmt(it.duration_ms);
+}
+
+/* ---------- Rendera: Rum ---------- */
+function renderRooms(){
+  const box=$('roomList');
+  if(!S.devices.length){box.innerHTML=`<div class="empty">Inga rum hittades just nu. Öppna Spotify-appen och spela på en högtalare en gång, dra sedan ned för att uppdatera.</div>`;return}
+  box.innerHTML=S.devices.map(d=>`<div class="room-wrap${d.is_active?' active':''}">
+    <button class="row${d.is_active?' active':''}" data-dev="${esc(d.id)}"><span class="ic">${devIcon(d.type)(20)}</span><span class="tx"><div class="t1">${esc(d.name)}</div><div class="t2">${d.is_active?(S.player?.is_playing?'Spelar här':'Vald'):esc(devLabel(d.type))}</div></span></button>
+    ${d.is_active&&d.supports_volume!==false?`<div class="vol">${I.volLo(16)}<input type="range" class="dvol" data-dev="${esc(d.id)}" min="0" max="100" value="${d.volume_percent??0}" style="--p:${d.volume_percent??0}%" aria-label="Volym ${esc(d.name)}"></div>`:''}
+  </div>`).join('');
+}
+
+/* ---------- Rendera: Musik ---------- */
+function coverHTML(o,big){const img=o.images?.[0]?.url||o.album?.images?.[0]?.url;return img?`<img alt="" loading="lazy" src="${esc(img)}"${big?'':' class="thumb"'}>`:(big?initial(o.name):`<span class="thumb" style="display:grid;place-items:center;background:${grad(o._c)}">${initial(o.name)}</span>`)}
+function renderPlaylists(){
+  const g=$('plGrid');
+  if(!S.playlists.length){g.innerHTML=`<div class="empty" style="grid-column:1/-1">Inga spellistor hittades.</div>`;return}
+  g.innerHTML=S.playlists.map(p=>`<button class="tile" data-ctx="${esc(p.uri)}"><div class="cover" style="background:${p.images?.length?'':grad(p._c)}">${coverHTML(p,true)}</div><div class="t1">${esc(p.name)}</div></button>`).join('');
+  const sel=store.get('party')||{};
+  $('pList').innerHTML=S.playlists.map(p=>`<option value="${esc(p.uri)}"${sel.list===p.uri?' selected':''}>${esc(p.name)}</option>`).join('');
+}
+function renderPartyRooms(){
+  const sel=store.get('party')||{};
+  const names=[...new Set(S.devices.map(d=>d.name))];
+  if(sel.room&&!names.includes(sel.room))names.push(sel.room);
+  $('pRoom').innerHTML=names.length?names.map(n=>`<option${sel.room===n?' selected':''}>${esc(n)}</option>`).join(''):'<option value="">Inga rum hittades</option>';
+}
+let sq=0;
+async function doSearch(q){
+  const id=++sq,box=$('results');
+  if(q.trim().length<2){box.innerHTML='';$('libWrap').hidden=false;return}
+  $('libWrap').hidden=true;
+  try{
+    const r=await P().search(q);if(id!==sq)return;
+    const tr=(r?.tracks?.items||[]).filter(Boolean),pl=(r?.playlists?.items||[]).filter(Boolean);
+    box.innerHTML=(tr.length?`<h2>Låtar</h2><div class="list">${tr.map(t=>`<div class="row"><button style="display:contents" data-uri="${esc(t.uri)}">${coverHTML(t)}<span class="tx"><div class="t1">${esc(t.name)}</div><div class="t2">${esc((t.artists||[]).map(a=>a.name).join(', '))}</div></span></button><button class="mini" data-q="${esc(t.uri)}">I kö</button></div>`).join('')}</div>`:'')+
+      (pl.length?`<h2>Spellistor</h2><div class="grid">${pl.map(p=>`<button class="tile" data-ctx="${esc(p.uri)}"><div class="cover">${coverHTML(p,true)}</div><div class="t1">${esc(p.name)}</div></button>`).join('')}</div>`:'')||
+      `<div class="empty">Inga träffar på "${esc(q)}"</div>`;
+  }catch(e){if(id===sq)box.innerHTML=`<div class="empty">${esc(e.message)}</div>`}
+}
+
+/* ---------- Data ---------- */
+async function refresh(){
+  if(!S.connected&&!S.demo)return renderNow();
+  try{const p=await P().player();S.player=p||null;S.fetchedAt=Date.now();if(p?.device?.id)store.set('lastDevice',p.device.id)}
+  catch(e){if(!/Logga in/.test(e.message))console.warn(e)}
+  renderNow();
+}
+async function loadDevices(){if(!S.connected&&!S.demo)return;try{S.devices=await P().devices();renderRooms();renderPartyRooms()}catch(e){toast(e.message)}}
+async function loadPlaylists(){if(!S.connected&&!S.demo)return;try{S.playlists=await P().playlists();renderPlaylists()}catch(e){toast(e.message)}}
+function setConnected(on){S.connected=on;renderNow()}
+
+/* ---------- Navigering ---------- */
+function go(v){
+  S.view=v;
+  document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  if(v==='rooms'||v==='party')loadDevices();
+  if((v==='lib'||v==='party')&&!S.playlists.length)loadPlaylists();
+  if(v==='set'){$('cid').value=store.get('clientId')||'';$('ruri').textContent=redirectUri();$('sOut').hidden=!S.connected;if(S.connected)SP.me().then(m=>$('whoami').textContent='Inloggad som '+(m?.display_name||m?.id||'')).catch(()=>{});else $('whoami').textContent=''}
+  if(v!=='now'&&!S.connected&&!S.demo&&v!=='set'){/* visa ändå vyn, men tom */}
+  window.scrollTo(0,0);
+}
+
+/* ---------- Händelser ---------- */
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>go(b.dataset.v)));
+$('roomChip').addEventListener('click',()=>go('rooms'));
+$('setBtn').addEventListener('click',()=>go('set'));
+$('wConnect').addEventListener('click',()=>store.get('clientId')?login():go('set'));
+$('sConnect').addEventListener('click',login);
+const startDemo=()=>{S.demo=true;S.playlists=[];S.devices=[];S.lastTrack=null;refresh();loadPlaylists();go('now');toast('Demoläge på')};
+$('wDemo').addEventListener('click',startDemo);
+$('sDemo').addEventListener('click',()=>{if(S.demo){S.demo=false;S.player=null;S.lastTrack=null;S.playlists=[];S.devices=[];setAccent();$('bg').style.backgroundImage='';$('art').innerHTML='<span class="ph">♪</span>';$('art').style.background='';refresh();go('now');toast('Demoläge av')}else startDemo()});
+$('sOut').addEventListener('click',()=>{store.del('tok');S.player=null;S.playlists=[];S.devices=[];setConnected(false);go('now');toast('Utloggad')});
+$('cid').addEventListener('change',e=>store.set('clientId',e.target.value.trim()));
+$('copyUri').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(redirectUri());toast('Kopierad')}catch{toast('Markera och kopiera adressen')}});
+
+$('playBtn').addEventListener('click',()=>{const p=S.player;if(!p?.device){toast('Välj ett rum först');go('rooms');return}
+  p.is_playing=!p.is_playing;p.progress_ms=(p.progress_ms||0)+(p.is_playing?0:Date.now()-S.fetchedAt);S.fetchedAt=Date.now();renderNow();
+  act(()=>p.is_playing?P().play(null,currentDev()):P().pause())});
+$('nextBtn').addEventListener('click',()=>act(()=>P().next(),500));
+$('prevBtn').addEventListener('click',()=>act(()=>P().prev(),500));
+$('shufBtn').addEventListener('click',()=>{const s=!S.player?.shuffle_state;if(S.player)S.player.shuffle_state=s;renderNow();act(()=>P().shuffle(s))});
+$('repBtn').addEventListener('click',()=>{const order=['off','context','track'];const m=order[(order.indexOf(S.player?.repeat_state||'off')+1)%3];if(S.player)S.player.repeat_state=m;renderNow();toast('Upprepa: '+({off:'av',context:'hela listan',track:'den här låten'})[m]);act(()=>P().repeat(m))});
+$('seek').addEventListener('input',e=>{S.seekHold=Date.now()+1500;const v=+e.target.value;e.target.style.setProperty('--p',v/e.target.max*100+'%');$('tPos').textContent=fmt(v)});
+$('seek').addEventListener('change',e=>{const v=+e.target.value;if(S.player){S.player.progress_ms=v;S.fetchedAt=Date.now()}S.seekHold=Date.now()+1200;act(()=>P().seek(v),800)});
+
+let vt;
+function volChange(el,dev){S.volHold=Date.now()+2500;const v=+el.value;el.style.setProperty('--p',v+'%');clearTimeout(vt);vt=setTimeout(()=>act(()=>P().volume(v,dev),900),220);if(S.player?.device&&(!dev||dev===S.player.device.id))S.player.device.volume_percent=v}
+$('vol').addEventListener('input',e=>volChange(e.target,S.player?.device?.id));
+$('roomList').addEventListener('input',e=>{if(e.target.classList.contains('dvol')){volChange(e.target,e.target.dataset.dev);if(e.target.dataset.dev===S.player?.device?.id)setRange($('vol'),+e.target.value,100)}});
+$('roomList').addEventListener('click',e=>{const b=e.target.closest('[data-dev]');if(!b||b.tagName==='INPUT')return;const id=b.dataset.dev;
+  if(S.player?.device?.id===id)return go('now');
+  S.devices.forEach(d=>d.is_active=d.id===id);renderRooms();store.set('lastDevice',id);
+  act(async()=>{await P().transfer(id,true);await sleep(600);await loadDevices()},300);toast('Flyttar musiken…')});
+
+function playCtx(body){const dev=currentDev();if(!dev){toast('Välj ett rum först');go('rooms');return}act(()=>P().play(body,dev),600);toast('Startar…');go('now')}
+document.addEventListener('click',e=>{
+  const c=e.target.closest('[data-ctx]');if(c)return playCtx({context_uri:c.dataset.ctx});
+  const u=e.target.closest('[data-uri]');if(u)return playCtx({uris:[u.dataset.uri]});
+  const q=e.target.closest('[data-q]');if(q)return act(()=>P().queue(q.dataset.q)).then(ok=>ok&&toast('Tillagd i kön'));
+});
+let st;$('q').addEventListener('input',e=>{clearTimeout(st);st=setTimeout(()=>doSearch(e.target.value),400)});
+
+/* Festläge */
+const pSave=()=>store.set('party',{room:$('pRoom').value,list:$('pList').value,vol:+$('pVol').value,shuf:$('pShuf').getAttribute('aria-checked')==='true'});
+(()=>{const s=store.get('party');if(s){setRange($('pVol'),s.vol??60,100);$('pVol').max=100;$('pVolV').textContent=s.vol??60;$('pShuf').setAttribute('aria-checked',String(s.shuf!==false))}else setRange($('pVol'),60,100)})();
+$('pVol').addEventListener('input',e=>{e.target.style.setProperty('--p',e.target.value+'%');$('pVolV').textContent=e.target.value;pSave()});
+$('pRoom').addEventListener('change',pSave);$('pList').addEventListener('change',pSave);
+$('pShuf').addEventListener('click',e=>{const b=e.currentTarget;b.setAttribute('aria-checked',String(b.getAttribute('aria-checked')!=='true'));pSave()});
+$('partyGo').addEventListener('click',async()=>{
+  if(!S.connected&&!S.demo){toast('Anslut Spotify först');return}
+  pSave();const s=store.get('party');
+  const dev=S.devices.find(d=>d.name===s.room);
+  if(!dev){toast('Hittar inte '+(s.room||'rummet')+' just nu');return}
+  if(!s.list){toast('Välj en spellista');return}
+  toast('Festen startar…');
+  try{
+    if(!dev.is_active){await P().transfer(dev.id,false);await sleep(800)}
+    await P().shuffle(s.shuf).catch(()=>{});
+    await P().play({context_uri:s.list},dev.id);
+    await sleep(400);
+    await P().volume(s.vol,dev.id).catch(()=>{});
+    store.set('lastDevice',dev.id);
+    setTimeout(refresh,500);go('now');
+  }catch(e){toast(e.message)}
+});
+
+/* Polla bara när appen syns */
+let poll;
+function startPoll(){clearInterval(poll);poll=setInterval(()=>{refresh();if(S.view==='rooms')loadDevices()},3000)}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInterval(poll);else{refresh();startPoll()}});
+setInterval(tick,500);
+
+/* ---------- Start ---------- */
+(async()=>{
+  await handleCallback();
+  const t=store.get('tok');
+  S.connected=!!t;
+  if(!S.connected&&/[?#&]demo\b/.test(location.search+location.hash))S.demo=true;
+  renderNow();
+  if(S.connected||S.demo){await refresh();loadPlaylists()}
+  startPoll();
+})();
+}
+</script>
+</body>
+</html>
